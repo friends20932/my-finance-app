@@ -156,10 +156,12 @@ const ledgerManagerList = document.getElementById('ledger-manager-list');
 const addLedgerForm = document.getElementById('add-ledger-form');
 const annualReportBtn = document.getElementById('annual-report-btn');
 const reportModal = document.getElementById('report-modal');
+const reportModalTitle = document.getElementById('report-modal-title');
 const closeReportModal = document.getElementById('close-report-modal');
 const reportYearSelect = document.getElementById('report-year-select');
 const reportTable = document.getElementById('annual-report-table');
 const printReportBtn = document.getElementById('print-report-btn');
+const downloadReportBtn = document.getElementById('download-report-btn');
 const manageBudgetBtn = document.getElementById('manage-budget-btn');
 const budgetModal = document.getElementById('budget-modal');
 const closeBudgetModal = document.getElementById('close-budget-modal');
@@ -1836,6 +1838,9 @@ reportYearSelect.addEventListener('change', () => {
 
 function generateAnnualReport(year) {
     year = parseInt(year);
+    if (reportModalTitle) {
+        reportModalTitle.textContent = `${year} 年度財務報表`;
+    }
     const months = [1,2,3,4,5,6,7,8,9,10,11,12];
     const monthNames = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
@@ -1988,6 +1993,181 @@ function generateAnnualReport(year) {
 }
 
 closeReportModal.addEventListener('click', () => reportModal.classList.remove('active'));
+
+if (printReportBtn) {
+    printReportBtn.addEventListener('click', () => {
+        document.body.classList.add('printing-annual-report');
+        window.print();
+    });
+    window.addEventListener('afterprint', () => {
+        document.body.classList.remove('printing-annual-report');
+    });
+}
+
+if (downloadReportBtn) {
+    downloadReportBtn.addEventListener('click', () => {
+        exportAnnualReportCSV(reportYearSelect.value);
+    });
+}
+
+function exportAnnualReportCSV(year) {
+    year = parseInt(year);
+    const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const yearT = transactions.filter(t => t.date && !t.excludeFromStats && parseInt(t.date.substring(0, 4)) === year);
+
+    const allExpCats = categories.expense || [];
+    const expData = {};
+    allExpCats.forEach(cat => {
+        expData[cat.name] = { _total: {} };
+        months.forEach(m => expData[cat.name]._total[m] = 0);
+        (cat.sub || []).forEach(sub => { expData[cat.name][sub] = {}; months.forEach(m => expData[cat.name][sub][m] = 0); });
+    });
+    yearT.filter(t => t.type === 'expense').forEach(t => {
+        const m = parseInt(t.date.substring(5, 7));
+        const cat = t.category || '其他'; const sub = t.subcategory || '';
+        if (!expData[cat]) { expData[cat] = { _total: {} }; months.forEach(m => expData[cat]._total[m] = 0); }
+        if (sub && !expData[cat][sub]) { expData[cat][sub] = {}; months.forEach(m => expData[cat][sub][m] = 0); }
+        expData[cat]._total[m] = (expData[cat]._total[m] || 0) + t.amount;
+        if (sub) expData[cat][sub][m] = (expData[cat][sub][m] || 0) + t.amount;
+    });
+
+    const allIncCats = categories.income || [];
+    const incData = {};
+    allIncCats.forEach(cat => {
+        incData[cat.name] = { _total: {} };
+        months.forEach(m => incData[cat.name]._total[m] = 0);
+        (cat.sub || []).forEach(sub => { incData[cat.name][sub] = {}; months.forEach(m => incData[cat.name][sub][m] = 0); });
+    });
+    yearT.filter(t => t.type === 'income').forEach(t => {
+        const m = parseInt(t.date.substring(5, 7));
+        const cat = t.category || '其他'; const sub = t.subcategory || '';
+        if (!incData[cat]) { incData[cat] = { _total: {} }; months.forEach(m => incData[cat]._total[m] = 0); }
+        if (sub && !incData[cat][sub]) { incData[cat][sub] = {}; months.forEach(m => incData[cat][sub][m] = 0); }
+        incData[cat]._total[m] = (incData[cat]._total[m] || 0) + t.amount;
+        if (sub) incData[cat][sub][m] = (incData[cat][sub][m] || 0) + t.amount;
+    });
+
+    const grandExpM = {}; months.forEach(m => grandExpM[m] = 0);
+    const grandIncM = {}; months.forEach(m => grandIncM[m] = 0);
+    Object.values(expData).forEach(d => months.forEach(m => grandExpM[m] += d._total[m] || 0));
+    Object.values(incData).forEach(d => months.forEach(m => grandIncM[m] += d._total[m] || 0));
+
+    const getBudgetForMonth = (year, m, catName) => {
+        const monthKey = `${year}-${String(m).padStart(2, '0')}`;
+        const monthlyOverride = budgets.monthly[monthKey] || {};
+        return +(monthlyOverride[catName] !== undefined ? monthlyOverride[catName] : (budgets.default[catName] || 0));
+    };
+
+    const grandBgtM = {};
+    months.forEach(m => grandBgtM[m] = allExpCats.reduce((s, cat) => s + getBudgetForMonth(year, m, cat.name), 0));
+    const yearBudgetTotalAll = months.reduce((s, m) => s + grandBgtM[m], 0);
+
+    const csvRows = [];
+    // 標題行
+    const headerCols = ['主類別', '細項'];
+    months.forEach(m => {
+        headerCols.push(`${m}月預算`, `${m}月實花`, `${m}月差額`);
+    });
+    headerCols.push('年度預算', '年度實花', '年度差額');
+    csvRows.push(headerCols.map(c => `"${c}"`).join(','));
+
+    // 支出項目
+    csvRows.push(['"--- 支出項目 ---"'].concat(Array(headerCols.length - 1).fill('""')).join(','));
+
+    let yearActualTotal = 0;
+    Object.entries(expData).forEach(([catName, catData]) => {
+        const subs = Object.keys(catData).filter(k => k !== '_total' && Object.values(catData[k]).some(v => v > 0));
+        const catYearActual = months.reduce((s, m) => s + (catData._total[m] || 0), 0);
+        const catYearBudget = months.reduce((s, m) => s + getBudgetForMonth(year, m, catName), 0);
+        yearActualTotal += catYearActual;
+
+        const row = [`"${catName}"`, `"${catName} (合計)"`];
+        months.forEach(m => {
+            const act = catData._total[m] || 0;
+            const bgt = getBudgetForMonth(year, m, catName);
+            row.push(bgt, act, bgt - act);
+        });
+        row.push(catYearBudget, catYearActual, catYearBudget - catYearActual);
+        csvRows.push(row.join(','));
+
+        subs.forEach(sub => {
+            const subYearAct = months.reduce((s, m) => s + (catData[sub][m] || 0), 0);
+            const subRow = [`"${catName}"`, `"${sub}"`];
+            months.forEach(m => {
+                const act = catData[sub][m] || 0;
+                subRow.push('""', act, '""');
+            });
+            subRow.push('""', subYearAct, '""');
+            csvRows.push(subRow.join(','));
+        });
+    });
+
+    // 花費總額
+    const expTotalRow = ['"支出總計"', '"花費總額"'];
+    months.forEach(m => {
+        expTotalRow.push(grandBgtM[m], grandExpM[m], grandBgtM[m] - grandExpM[m]);
+    });
+    expTotalRow.push(yearBudgetTotalAll, yearActualTotal, yearBudgetTotalAll - yearActualTotal);
+    csvRows.push(expTotalRow.join(','));
+
+    // 結餘
+    const balRow = ['"結餘"', '"收支結餘"'];
+    let totalBal = 0;
+    months.forEach(m => {
+        const bal = grandIncM[m] - grandExpM[m];
+        totalBal += bal;
+        balRow.push('""', bal, bal);
+    });
+    balRow.push('""', totalBal, totalBal);
+    csvRows.push(balRow.join(','));
+
+    // 收入項目
+    csvRows.push(['"--- 收入項目 ---"'].concat(Array(headerCols.length - 1).fill('""')).join(','));
+
+    let incYearTotal = 0;
+    Object.entries(incData).forEach(([catName, catData]) => {
+        const subs = Object.keys(catData).filter(k => k !== '_total' && Object.values(catData[k]).some(v => v > 0));
+        const catYearAct = months.reduce((s, m) => s + (catData._total[m] || 0), 0);
+        incYearTotal += catYearAct;
+
+        const row = [`"${catName}"`, `"${catName} (合計)"`];
+        months.forEach(m => {
+            const act = catData._total[m] || 0;
+            row.push('""', act, '""');
+        });
+        row.push('""', catYearAct, '""');
+        csvRows.push(row.join(','));
+
+        subs.forEach(sub => {
+            const subYearAct = months.reduce((s, m) => s + (catData[sub][m] || 0), 0);
+            const subRow = [`"${catName}"`, `"${sub}"`];
+            months.forEach(m => {
+                const act = catData[sub][m] || 0;
+                subRow.push('""', act, '""');
+            });
+            subRow.push('""', subYearAct, '""');
+            csvRows.push(subRow.join(','));
+        });
+    });
+
+    // 總收入
+    const incTotalRow = ['"收入總計"', '"總收入"'];
+    months.forEach(m => {
+        incTotalRow.push('""', grandIncM[m], '""');
+    });
+    incTotalRow.push('""', incYearTotal, '""');
+    csvRows.push(incTotalRow.join(','));
+
+    // 匯出 CSV（UTF-8 BOM）
+    const csvContent = '\uFEFF' + csvRows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${year}年度財務報表.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
 
 if (exportBtn) {
     exportBtn.addEventListener('click', () => {

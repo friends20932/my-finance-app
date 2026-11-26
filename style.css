@@ -1760,3 +1760,157 @@ body.mobile-mode .item-amount { width: 100%; justify-content: space-between; fle
     opacity: 1;
     color: var(--primary-dark);
 }
+
+/* Print Styles for Annual Report */
+@media print {
+    @page {
+        size: landscape;
+        margin: 8mm;
+    }
+
+    body.printing-annual-report,
+    body:has(#report-modal.active) {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    body.printing-annual-report > *:not(#report-modal),
+    body:has(#report-modal.active) > *:not(#report-modal) {
+        display: none !important;
+    }
+
+    body.printing-annual-report #report-modal,
+    #report-modal.active {
+        position: static !important;
+        inset: auto !important;
+        width: 100% !important;
+        height: auto !important;
+        background: none !important;
+        backdrop-filter: none !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        display: block !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        z-index: auto !important;
+    }
+
+    body.printing-annual-report .report-modal-content,
+    #report-modal.active .report-modal-content {
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        transform: none !important;
+    }
+
+    body.printing-annual-report .modal-header,
+    #report-modal.active .modal-header {
+        margin-bottom: 0.8rem !important;
+        border-bottom: 2px solid #334155 !important;
+        padding-bottom: 0.4rem !important;
+        display: flex !important;
+        justify-content: space-between !important;
+    }
+
+    body.printing-annual-report .modal-header h3,
+    #report-modal.active .modal-header h3 {
+        color: #0f172a !important;
+        font-size: 1.3rem !important;
+        margin: 0 !important;
+    }
+
+    body.printing-annual-report .header-actions,
+    #report-modal.active .header-actions {
+        display: none !important;
+    }
+
+    body.printing-annual-report .annual-report-table,
+    #report-modal.active .annual-report-table {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
+        padding: 0 !important;
+    }
+
+    body.printing-annual-report .report-table-wrapper,
+    #report-modal.active .report-table-wrapper {
+        overflow: visible !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 0 !important;
+    }
+
+    body.printing-annual-report .report-table,
+    #report-modal.active .report-table {
+        width: 100% !important;
+        min-width: 100% !important;
+        table-layout: auto !important;
+        border-collapse: collapse !important;
+        font-size: 8pt !important;
+    }
+
+    body.printing-annual-report .report-table thead tr,
+    #report-modal.active .report-table thead tr {
+        position: static !important;
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+    }
+
+    body.printing-annual-report .report-table th,
+    body.printing-annual-report .report-table td,
+    #report-modal.active .report-table th,
+    #report-modal.active .report-table td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 3px 4px !important;
+        font-size: 8pt !important;
+        white-space: nowrap !important;
+        color: #0f172a !important;
+    }
+
+    body.printing-annual-report .budget-report td.item-name,
+    #report-modal.active .budget-report td.item-name {
+        background: #f8fafc !important;
+        position: static !important;
+        font-weight: 600 !important;
+    }
+
+    body.printing-annual-report .budget-report td.year-col,
+    #report-modal.active .budget-report td.year-col {
+        background: #f1f5f9 !important;
+        font-weight: 600 !important;
+    }
+
+    body.printing-annual-report .over-budget,
+    body.printing-annual-report .deficit-val,
+    #report-modal.active .over-budget,
+    #report-modal.active .deficit-val {
+        color: #dc2626 !important;
+        font-weight: 600 !important;
+    }
+
+    body.printing-annual-report .under-budget,
+    body.printing-annual-report .surplus-val,
+    body.printing-annual-report .income-val,
+    #report-modal.active .under-budget,
+    #report-modal.active .surplus-val,
+    #report-modal.active .income-val {
+        color: #16a34a !important;
+        font-weight: 600 !important;
+    }
+
+    body.printing-annual-report .zero-val,
+    #report-modal.active .zero-val {
+        color: #94a3b8 !important;
+    }
+}

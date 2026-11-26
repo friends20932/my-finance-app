@@ -500,11 +500,12 @@
     <div id="report-modal" class="modal">
         <div class="modal-content glass report-modal-content">
             <div class="modal-header">
-                <h3>年度財務報表</h3>
+                <h3 id="report-modal-title">年度財務報表</h3>
                 <div class="header-actions">
                     <select id="report-year-select"></select>
-                    <button id="print-report-btn" class="icon-btn"><i class="fas fa-print"></i></button>
-                    <button id="close-report-modal" class="icon-btn"><i class="fas fa-times"></i></button>
+                    <button id="print-report-btn" class="icon-btn" title="列印報表 / 另存為 PDF"><i class="fas fa-print"></i></button>
+                    <button id="download-report-btn" class="icon-btn" title="下載年度報表 (CSV)"><i class="fas fa-download"></i></button>
+                    <button id="close-report-modal" class="icon-btn" title="關閉"><i class="fas fa-times"></i></button>
                 </div>
             </div>
             <div id="annual-report-table" class="annual-report-table"></div>
